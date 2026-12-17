@@ -1,0 +1,13 @@
+{
+  "name": "guilhermemello-ai",
+  "owner": { "name": "Guilherme Mello" },
+  "metadata": { "description": "Skills em português para criar com o Claude Code." },
+  "plugins": [
+    {
+      "name": "site-em-camadas",
+      "source": "./",
+      "description": "Sites em 3D a partir de fotos separadas em camadas.",
+      "version": "0.3.1"
+    }
+  ]
+}

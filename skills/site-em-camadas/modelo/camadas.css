@@ -1,0 +1,18 @@
+/* Motor das camadas. Não editar por site: cores, letras e textos ficam no estilo.css */
+.camadas-tela{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;display:block;z-index:0;pointer-events:none}
+.cena{position:relative;z-index:1;height:calc(var(--duracao,3)*100lvh)}
+/* textos parados por cima das camadas */
+.sobre{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;pointer-events:none}
+.sobre>*{position:absolute}
+.sobre a,.sobre button{pointer-events:auto}
+/* o título é desenhado no meio das camadas; aqui ele fica só para buscador e leitor de tela */
+.gigante{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cena>i{display:none}
+/* qualquer parte comum da página (preço, perguntas, rodapé) passa por cima */
+main>section:not(.cena),body>footer{position:relative;z-index:2}
+/* ver as camadas */
+.camadas-nomes{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.camadas-nomes span{position:absolute;left:0;top:-1.7em;font-size:15px;font-weight:600;text-shadow:0 1px 6px #000;color:#fff;white-space:nowrap;opacity:0}
+.camadas-abertas{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.camadas-abertas .sobre{visibility:hidden!important}
+.sem-3d [data-ver-camadas]{display:none}

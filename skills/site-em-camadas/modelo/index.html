@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nome: o que é, em poucas palavras</title>
+<meta name="description" content="Uma frase com o que a pessoa encontra aqui.">
+<link rel="stylesheet" href="camadas.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo"><!-- nome à esquerda, um botão à direita. position:fixed e z-index:10 --></header>
+
+<main>
+<!-- Uma cena. As linhas <i> saem prontas do "exportar"; aqui se ajusta a profundidade (data-z) e a vida (data-vida).
+     A ordem no HTML não importa: quem manda é o data-z, do mais longe ao mais perto. -->
+<section class="cena" id="capa" data-camera="entra .3" data-foco="50" data-cor="#cdb89a" style="--duracao:3">
+  <i data-foto="img/capa-0.webp"></i>
+  <h1 class="gigante" data-z="-1.1" data-y="34">Nome</h1>
+  <i data-nome="assunto" data-foto="img/capa-1.webp" data-em="20 30 40" data-z="-.2" data-em-pe="50 60 110"></i>
+  <i data-nome="folhas" data-foto="img/capa-2.webp" data-em="0 42 100" data-z=".35" data-borda="baixo esquerda direita"></i>
+  <!-- textos parados, por cima de tudo -->
+  <div class="sobre"><p class="chamada">A frase que diz o que é.</p></div>
+</section>
+
+<!-- Cenas vizinhas se emendam sozinhas: a câmera atravessa as camadas de uma e sai na outra.
+     Entre uma cena fora d'água e uma com data-mar, quem faz a passagem é a linha d'água. -->
+
+<!-- A parte prática, sem efeito. Precisa de cor de fundo própria. -->
+<section class="pratico" id="detalhes"></section>
+</main>
+
+<footer class="pe"></footer>
+<!-- abre o site em camadas (também pela tecla C). position:fixed e z-index:11 -->
+<button class="ver" data-ver-camadas aria-pressed="false">Ver as camadas</button>
+<script src="camadas.js"></script>
+</body>
+</html>
