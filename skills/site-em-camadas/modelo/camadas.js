@@ -29,7 +29,7 @@
     const camadas = [...el.querySelectorAll("[data-foto],.gigante")].map((e, n) => {
       const s = e.dataset, titulo = e.classList.contains("gigante"), fundo = !titulo && !s.em, vida = Math.max(0, VIDAS.indexOf(s.vida || (d.mar === undefined || fundo ? "parado" : titulo ? "agua" : "flutua")));
       return {
-        e, titulo, fundo, vida, n, nome: s.nome || (fundo ? "fundo" : titulo ? "título" : ""), z: +(s.z ?? (fundo ? -2.4 : titulo ? -1 : 0)), em: nums(s.em), pe: nums(s.emPe), anda: nums(s.anda), borda: (s.borda || "").split(" ").filter(Boolean),
+        e, titulo, fundo, vida, n, nome: s.nome || (fundo ? "fundo" : titulo ? "título" : ""), z: +(s.z ?? (fundo ? -2.4 : titulo ? -1 : 0)), em: nums(s.em), pe: nums(s.emPe), anda: nums(s.anda), borda: (s.borda || "").split(" ").filter(Boolean), presa: /baixo/.test(s.borda) && !s.anda,
         forca: +(s.forca ?? FORCA[vida]), vel: +(s.vel ?? 1), aparece: nums(s.aparece), some: nums(s.some), reflexo: 0, y: +(s.y ?? 40), agua: fundo ? +(d.agua || 0) / 100 : 0,
       };
     }).sort((a, b) => a.z - b.z || a.n - b.n);
@@ -170,7 +170,8 @@
         k.casa = k.fundo ? [c.ox, 0, FORMATO, 1] : k.titulo ? null : [(k.em[0] + k.em[2] / 2) / 100 * FORMATO - FORMATO / 2 + c.ox, .5 - k.em[1] / 100 - k.em[2] / 200 * FORMATO * prop, k.em[2] / 100 * FORMATO, k.em[2] / 100 * FORMATO * prop];
         const naTela = (x, y, l) => { const w = l / 100 * (k.titulo ? vw : Math.min(vw, vh * .58)) / caixa; return [(x / 100 - .5) * vw / caixa, (.5 - y / 100) * vh / caixa, w, w * prop]; };
         if (k.titulo) { const s = k.e.dataset, alvo = +((emPe && s.larguraPe) || s.largura || 92), alto = +((emPe && s.alturaPe) || s.altura || 70); k.casa = naTela(50, emPe ? +(s.yPe ?? k.y) : k.y, Math.min(alvo, alto / 100 * vh / prop / vw * 100)); }
-        k.rect = emPe && k.pe ? naTela(...k.pe) : k.casa; k.reflexo = +((emPe && k.e.dataset.reflexoPe) || k.e.dataset.reflexo || 0);
+        k.rect = emPe && k.pe ? naTela(...k.pe) : k.casa; if (k.rect && k.presa) k.rect[1] = Math.min(k.rect[1], k.rect[3] / 2 - vh / caixa / 2);
+        k.reflexo = +((emPe && k.e.dataset.reflexoPe) || k.e.dataset.reflexo || 0);
       }
     }
     for (const c of cenas) { c.a = c.ant ? c.topo + vh * .1 : c.topo; c.b = c.prox ? c.prox.topo - vh * 1.05 : c.topo + c.alt - vh; c.b = Math.max(c.b, c.a + 1); }
@@ -188,6 +189,8 @@
     return cam;
   }
   const tempo = () => parado || foto ? 4.2 : (performance.now() - t0) / 1000;
+  let semTitulo = false; // só a conferência liga
+  const medida = (c) => nums(c?.el.dataset.medida);
   function desenharCena(c, p, chega, parte, corte, op) {
     const T = tempo(), u = P.u, N = c.camadas.length, o = aberto, cam = camera(c, p, chega, parte), agua = linhaDagua(c.ant, c), W = tela.width, H = tela.height;
     gl.useProgram(P.p); gl.bindVertexArray(malha);
@@ -196,7 +199,7 @@
     gl.uniform3f(u.uCorte, corte ? 1 : 0, corte?.[0] ?? 0, corte?.[1] ?? 0); gl.uniform2f(u.uRes, W, H); gl.uniform3fv(u.uCor, c.cor); gl.uniform1f(u.uT, T % 600); gl.uniform1f(u.uAberto, o); gl.uniform4f(u.uLuz, luz.x, 1 - luz.y, emPe ? .27 : .4, c.lanterna ? op * (1 - rampa(1 - chega, .3, 1)) : 0);
     const nomes = [];
     c.camadas.forEach((k, i) => {
-      if (!k.tex || !k.rect) return;
+      if (!k.tex || !k.rect || k.titulo && semTitulo) return;
       let [x, y, w, h] = k.rect; const recorta = o > .01 && emPe && k.fundo; if (recorta) [x, y, w, h] = [0, 0, ABERTA.w, ABERTA.h];
       let z = k.z, op2 = op * (parado || foto ? 1 : rampa(performance.now() - k.nasceu, 0, 700)), giro = 0, dx = 0, dy = 0;
       if (k.aparece) op2 *= rampa(p, ...k.aparece); if (k.some) op2 *= 1 - rampa(p, ...k.some);
@@ -206,6 +209,10 @@
       if (k.borda.length && chega < 1 && !agua && !parado) { // recorte que encosta na beirada da foto chega de fora da tela, senão aparece o corte
         const q = 1 - chega, todos = k.borda.length > 2; z -= 0; if (todos) { w *= 1 + q * 1.1; h *= 1 + q * 1.1; } else { if (k.borda.includes("baixo")) dy -= q * .75; if (k.borda.includes("cima")) dy += q * .75; if (k.borda.includes("esquerda")) dx -= q * .5; if (k.borda.includes("direita")) dx += q * .5; }
         op2 *= rampa(chega, .25, .7);
+      }
+      if (k.presa && !parado && livre > 0) { // a câmera desceu: o recorte preso embaixo não sobe da beirada, senão aparece o corte
+        const f = 1 - z, base = (d) => projeta((x + dx) * f, (y + dy - h / 2 + d) * f, z, [1, 0, 0], cam.rx, cam.ry, cam.x, cam.y, Math.max(cam.z, 0))[1], falta = vh - base(0), passo = base(-.1) - base(0);
+        if (falta > 0 && passo > 0) dy -= falta / passo * .1 * livre * (linhaDagua(c, c.prox) ? 1 - parte : 1);
       }
       if (!k.fundo && parte > 0 && !c.ar) op2 *= k.titulo ? 1 - rampa(parte, .08, .5) : linhaDagua(c, c.prox) ? 1 : 1 - rampa(parte, .55, .95);
       if (k.titulo && chega < 1 && !agua) op2 *= rampa(chega, .45, .95);
@@ -267,7 +274,8 @@
     pedirFotos(dona); pedirFotos(A); for (const n of [1, 2]) if (!carregando) pedirFotos(cenas[A.i + n]);
     textos();
     const fim = raiz.scrollHeight - innerHeight, pp = dona === B ? 0 : p;
-    dispatchEvent(new CustomEvent("camadas", { detail: { total: fim > 0 ? ent(rol / fim) : 0, cena: naTela ? dona.el : null, anda: pp, passa: B ? u : 0, proxima: B?.el, visivel: B ? 1 : ent(sobra / vh), noTopo: rol + 1 >= cenas[0].topo && cenas.some((c) => rol + 40 >= c.topo && rol + 40 < c.topo + c.alt) ? dona.el : null } }));
+    const ma = medida(A), mb = medida(B), med = !naTela || !ma ? null : B ? mix(ma[1], mb?.[0] ?? ma[1], u) : mix(ma[0], ma[1], p);
+    dispatchEvent(new CustomEvent("camadas", { detail: { medida: med, total: fim > 0 ? ent(rol / fim) : 0, cena: naTela ? dona.el : null, anda: pp, passa: B ? u : 0, proxima: B?.el, visivel: B ? 1 : ent(sobra / vh), noTopo: rol + 1 >= cenas[0].topo && cenas.some((c) => rol + 40 >= c.topo && rol + 40 < c.topo + c.alt) ? dona.el : null } }));
     if (!gl) return naTela && pintar(A, B, u, p);
     if (!naTela && (querAberto || aberto)) { abrir(false); aberto = 0; }
     if (!perto) { if (etiquetas.length) etiquetar([]); return; }
@@ -344,5 +352,5 @@
   // para a conferência: em que ponto da rolagem cada cena chega, começa, anda e termina; e se as fotos já chegaram
   // e onde está o título de uma cena parada, em px: [x, y, largura, altura]
   const titulos = (id) => (cenas.find((c) => c.el.id === id)?.camadas ?? []).filter((k) => k.titulo && k.casa).map((k) => [vw / 2 + (k.casa[0] - k.casa[2] / 2) * caixa, vh / 2 - (k.casa[1] + k.casa[3] / 2) * caixa, k.casa[2] * caixa, k.casa[3] * caixa]);
-  window.camadas = { momentos, abrir, carregando: () => carregando + fila.length, luz, titulos };
+  window.camadas = { momentos, abrir, carregando: () => carregando + fila.length, luz, titulos, esconderTitulo: (x) => { semTitulo = x; } };
 })();

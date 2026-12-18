@@ -34,8 +34,7 @@ const razao = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 const problemas = new Map();
 const nota = (chave, texto) => problemas.has(chave) || problemas.set(chave, texto);
 
-for (const [tela, w, h] of [["monitor", 1920, 950], ["computador", 1440, 900], ["notebook", 1366, 650], ["tablet", 820, 1180], ["celular", 390, 760]]) {
-  if (so && so !== tela) continue;
+async function conferirTela([tela, w, h]) {
   const p = await nav.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: w < 900, isMobile: w < 900 });
   p.on("pageerror", (e) => nota(String(e), `erro de código: ${e.message}`));
   p.on("console", (m) => m.type() === "error" && m.text().includes("camadas.js") && nota(m.text(), m.text()));
@@ -71,6 +70,15 @@ for (const [tela, w, h] of [["monitor", 1920, 950], ["computador", 1440, 900], [
     if (fase === "começo") for (const [tx, ty, tw, th] of await p.evaluate((c) => window.camadas?.titulos?.(c) ?? [], cena)) for (const t of textos.filter((t) => t.cena === cena)) {
       const [x, y, l, a] = t.caixa ?? [t.x, t.y, t.w, t.h], lx = Math.min(x + l, tx + tw) - Math.max(x, tx), ly = Math.min(y + a, ty + th) - Math.max(y, ty);
       if (lx > 4 && ly > Math.min(a, th) * .12) nota(`titulo ${tela} ${t.t}`, `${tela}, ${cena}: "${t.t}" cai em cima do título gigante; mude um dos dois de lugar`);
+    }
+    // e ele próprio precisa aparecer: comparo a foto com e sem o título, só onde a letra está
+    if (fase === "começo" && await p.evaluate((c) => window.camadas?.esconderTitulo && window.camadas.titulos(c).length > 0, cena)) {
+      await p.evaluate(() => window.camadas.esconderTitulo(true)); await p.waitForTimeout(200); const sem = await p.screenshot(); await p.evaluate(() => window.camadas.esconderTitulo(false)); await p.waitForTimeout(120);
+      const [a, b] = await Promise.all([foto, sem].map((f) => sharp(f).removeAlpha().raw().toBuffer())), v = [];
+      for (let i = 0; i < a.length; i += 9) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) v.push(razao(lum(a[i], a[i + 1], a[i + 2]), lum(b[i], b[i + 1], b[i + 2])));
+      v.sort((x, y) => x - y); const r = v[v.length >> 1];
+      if (v.length > 300 && r < 1.5) nota(`some ${tela} ${cena}`, `${tela}, ${cena}: o título gigante quase some no fundo, contraste ${r.toFixed(1)}; troque a cor dele ou a altura`);
+      if (process.env.VER) console.log(tela, cena, "título", r?.toFixed(2), v.length);
     }
     // clique: o que está por cima do meio de cada botão e link é ele mesmo?
     for (const x of await p.evaluate(() => [...document.querySelectorAll("a[href],button,input,select,textarea")].filter((e) => !e.disabled && !e.closest("dialog:not([open])")).flatMap((e) => {
@@ -115,6 +123,8 @@ for (const [tela, w, h] of [["monitor", 1920, 950], ["computador", 1440, 900], [
   if (peso > 6 * 1048576) nota(`peso ${tela}`, `${tela}: a página baixa ${(peso / 1048576).toFixed(1)} MB; tente ficar abaixo de 6`);
   await p.close();
 }
+const telas = [["monitor", 1920, 950], ["celular", 390, 760], ["computador", 1440, 900], ["tablet", 820, 1180], ["notebook", 1366, 650]].filter((x) => !so || so === x[0]);
+for (const x of telas) await conferirTela(x); // uma tela por vez: em paralelo, site pesado trava a placa de vídeo
 await nav.close(); servidor.close();
 console.log(problemas.size ? `\n${problemas.size} problema(s):\n` + [...problemas.values()].map((x) => "- " + x).join("\n") : "\nNenhum problema encontrado pela máquina. Agora olhe as folhas.");
 process.exitCode = problemas.size ? 2 : 0;

@@ -148,7 +148,7 @@ O `site/index.html` já traz a estrutura comentada: troque o conteúdo dele, e e
 - **As cores saem das fotos**: uma clara para o texto, uma escura, uma de destaque só para o botão.
 - **Uma frase por cena**, com fato concreto ("Até aqui você chega no primeiro dia, com um instrutor só seu"), não adjetivo. Se ela não se lê sobre a foto, ponha uma sombra suave só atrás dela; faixa escura na tela toda mata as cores. A frase fica na área vazia e **nunca encosta nas letras do título gigante**, no computador e no celular.
 - **O que fica fixo na tela** (nome, botões) precisa ser lido em todas as cenas: dê um fundo próprio a ele.
-- **Um detalhe que só este site tem**, ligado à história: a profundidade em metros, um relógio que anda com a rolagem, a temperatura do forno. O evento `camadas` entrega em `detail`: `cena`, `anda` (0 a 1 dentro dela), `proxima` e `passa` (na passagem), `visivel` e `total`. `cena` vem vazia na parte prática. Um medidor só anda para a frente: dê a cada cena a sua faixa (`data-metros="3 8"`, e a seguinte começa em 8 ou mais), ande nela com `anda` e, enquanto houver `proxima`, vá do fim de uma ao começo da outra com `passa`.
+- **Um detalhe que só este site tem**, ligado à história: a profundidade em metros, um relógio que anda com a rolagem, a temperatura do forno. O evento `camadas` entrega em `detail`: `cena`, `anda` (0 a 1 dentro dela), `proxima` e `passa` (na passagem), `visivel` e `total`. `cena` vem vazia na parte prática. Para um medidor (profundidade, hora, temperatura), ponha em cada cena a faixa dela, emendando na anterior (`data-medida="3 10"`, depois `data-medida="10 12"`), e mostre o `medida` que vem no mesmo evento: ele já anda sem voltar nas passagens.
 - **O site abre com dois cliques**, direto do disco: nada de `fetch`, `type="module"` nem `preload` de fonte, que só funcionam publicados. As fotos, nesse caso, vêm do `fotos-local.js` que o `exportar` refaz sozinho; mudou uma foto, rode o `exportar`.
 - **Fique longe da cara de IA**: três cartões iguais com ícone, 01/02/03, "role para descobrir", degradê roxo, texto em degradê, etiqueta pequena em maiúsculas acima de cada título, travessão, palavras como "experiência única", "imersivo" e "desvende".
 
@@ -174,7 +174,7 @@ Pode ser uma cena só dela, perto do fim, que fecha a história onde começou. O
 node "{skill}/scripts/conferir.mjs"
 ```
 
-Ele fotografa o site em cinco telas (leva uns minutos; `--so celular` roda uma só), mede o contraste de cada texto contra o que está de fato atrás dele, testa se os botões recebem o clique, abre as camadas e aponta corte, erro e peso. **Corrija e rode de novo até zerar. Depois abra as cinco folhas de `conferencia/` e olhe de verdade**, com a lista da seção 7 na mão: a máquina não vê barco voando, título tapado nem duas cenas iguais. O celular é onde mais coisa dá errado.
+Ele fotografa o site em cinco telas (leva uns minutos; enquanto ajusta, `--so celular` ou `--so computador` roda uma só; deixe as cinco para o fim), mede o contraste de cada texto contra o que está de fato atrás dele, testa se os botões recebem o clique, abre as camadas e aponta corte, erro e peso. **Corrija e rode de novo até zerar. Depois abra as cinco folhas de `conferencia/` e olhe de verdade**, com a lista da seção 7 na mão: a máquina não vê barco voando, título tapado nem duas cenas iguais. O celular é onde mais coisa dá errado.
 
 Se a página tem pedido, formulário ou conta, faça você mesmo o caminho inteiro, no computador e no celular, antes de dizer que funciona.
 
