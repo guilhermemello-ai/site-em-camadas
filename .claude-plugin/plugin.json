@@ -1,7 +1,7 @@
 {
   "name": "site-em-camadas",
   "description": "Cria sites em 3D a partir de fotos separadas em camadas: a câmera anda entre os objetos quando a pessoa rola a página. Gera as imagens com o Nano Banana 3, separa em camadas, monta a página, confere em computador e celular e ajuda a publicar.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "author": { "name": "Guilherme Mello" },
   "license": "MIT",
   "keywords": ["site", "landing-page", "parallax", "nano-banana", "portugues"]

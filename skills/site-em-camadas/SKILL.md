@@ -92,6 +92,7 @@ node "{skill}/scripts/camadas.mjs" exportar --nome capa   # imprime as linhas pr
 - **Objeto cortado pela borda da foto**: escreva "exactly as cropped by the picture edges" e nunca "whole", senão ele inventa o resto.
 - **Quando o da frente cobre o do meio**, o do meio pode vir com um furo. Gere a foto sem o da frente (`gerar "Remove the basket, keep everything else identical" --nome capa-sem --ref bruto/capa.png`) e tire dela só essa camada: `separar "the table" --nome capa --so 1 --de bruto/capa-sem.png`.
 - `--so N` refaz uma camada, ou acrescenta uma nova (0 é o fundo). Para tirar do fundo algo que ficou nele, peça os dois: o objeto com um número novo e o fundo com `--so 0`.
+- **Se o separar avisar que um recorte não bate com a foto**, a IA o redesenhou maior ou em outro lugar. Depois do exportar, troque o `data-em` dessa camada pelo que o aviso sugere e confira na tela, ou peça a camada de novo com `--so N`. Para conferir de novo: `encaixe --nome capa`.
 - Na folha rosa, procure: pedaço faltando, contorno claro em volta, e resto do objeto no fundo. Se o fundo ficou com fantasma, refaça com uma descrição melhor (`--so 0`).
 
 ## 6. Montar a página

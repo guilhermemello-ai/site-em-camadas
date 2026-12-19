@@ -6,6 +6,7 @@
 //   node camadas.mjs separar "o mais longe | o do meio | o da frente" --nome capa
 //   node camadas.mjs separar "objeto" --nome capa --so 3 [--de bruto/outra.png]
 //   node camadas.mjs ver --nome capa
+//   node camadas.mjs encaixe --nome capa [--de bruto/outra.png]
 //   node camadas.mjs exportar --nome capa [--sem 4]
 //   node camadas.mjs custo
 //
@@ -14,6 +15,7 @@
 // gerar     cria bruto/capa.png (com --ref, edita ou segue a imagem de referência)
 // separar   cria bruto/capa-0.png (o fundo, sem os objetos) e bruto/capa-1.png, capa-2.png... (um PNG transparente por objeto, até 12)
 //           --so N: refaz ou acrescenta só a camada N (0 é o fundo). --de: tira essa camada de outra imagem com o mesmo enquadramento
+// encaixe   confere se cada recorte está no tamanho e no lugar da foto; o separar já faz isso sozinho
 // ver       cria bruto/capa-ver.jpg: as camadas lado a lado sobre rosa, para achar falha no recorte
 // exportar  cria site/img/capa-0.webp... e a versão leve para celular (capa-0-p.webp), e mostra as linhas prontas para colar na cena
 //           cria também site/fotos-local.js, para o site abrir com dois cliques. --sem: camadas que ficam de fora (4 ou 2,4)
@@ -95,11 +97,35 @@ function paraOsDoisCliques() {
   writeFileSync(resolve("site", ".assetsignore"), "fotos-local.js\n");
 }
 const camadasDe = (nome) => readdirSync(BRUTO).filter((f) => new RegExp(`^${nome}-\\d+\\.png$`).test(f)).sort((a, b) => a.match(/(\d+)\.png/)[1] - b.match(/(\d+)\.png/)[1]);
+// a IA às vezes devolve o recorte redesenhado maior ou em outro lugar, e o objeto aparece fora do lugar no site.
+// Compara o miolo do recorte com a foto de origem; redesenhado no mesmo lugar dá até uns 40, fora do lugar passa de 55
+async function encaixe(origem, lista) {
+  let sharp; try { sharp = sharpDoProjeto(); } catch { return; }
+  const { data: O, info } = await sharp(origem).resize(480).removeAlpha().raw().toBuffer({ resolveWithObject: true }), W = info.width, H = info.height;
+  for (const [i, objeto] of lista) {
+    const { data: C } = await sharp(join(BRUTO, `${op.nome}-${i}.png`)).resize(W, H, { fit: "fill" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const a = (x, y) => C[(y * W + x) * 4 + 3], pts = []; let x0 = W, x1 = -1, y0 = H, y1 = -1;
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (a(x, y) > 250 && a(x - 1, y) > 250 && a(x + 1, y) > 250 && a(x, y - 1) > 250 && a(x, y + 1) > 250) {
+      const k = (y * W + x) * 4; pts.push([x, y, C[k], C[k + 1], C[k + 2]]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (pts.length < 30) continue;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, passo = Math.max(1, Math.round(pts.length / 3000));
+    const dif = (s, dx, dy) => { let soma = 0, n = 0; for (let j = 0; j < pts.length; j += passo, n++) { const [x, y, r, g, b] = pts[j], X = Math.round(cx + (x - cx) * s + dx), Y = Math.round(cy + (y - cy) * s + dy); if (X < 0 || Y < 0 || X >= W || Y >= H) { soma += 120; continue; } const k = (Y * W + X) * 3; soma += (Math.abs(O[k] - r) + Math.abs(O[k + 1] - g) + Math.abs(O[k + 2] - b)) / 3; } return soma / n; };
+    const aqui = dif(1, 0, 0); if (aqui <= 55) continue;
+    let m = [aqui, 1, 0, 0];
+    for (let s = .5; s <= 1.5; s += .05) for (let dy = -H * .35; dy <= H * .35; dy += 4) for (let dx = -W * .35; dx <= W * .35; dx += 4) { const c = dif(s, dx, dy); if (c < m[0]) m = [c, s, dx, dy]; }
+    const [, s0, dx0, dy0] = m; for (let s = s0 - .05; s <= s0 + .05; s += .01) for (let dy = dy0 - 4; dy <= dy0 + 4; dy++) for (let dx = dx0 - 4; dx <= dx0 + 4; dx++) { const c = dif(s, dx, dy); if (c < m[0]) m = [c, s, dx, dy]; }
+    const pct = (v, t) => +(v / t * 100).toFixed(1), lw = (x1 - x0) * m[1], lh = (y1 - y0) * m[1], nx = cx + m[2] - lw / 2, ny = cy + m[3] - lh / 2;
+    console.log(`aviso: o recorte ${op.nome}-${i}${objeto ? ` (${objeto})` : ""} não bate com a foto: a IA o redesenhou em outro tamanho ou lugar, e ele vai aparecer fora do lugar no site. Olhe na folha do ver.`
+      + (m[0] < aqui * .6 ? ` O encaixe mais provável é com ${Math.round(m[1] * 100)}% do tamanho: depois do exportar, use data-em="${pct(nx, W)} ${pct(ny, H)} ${pct(lw, W)}" nessa camada e confira na tela.` : "")
+      + ` Ou peça de novo: separar "${objeto ?? "descrição do objeto"}" --nome ${op.nome} --so ${i}${op.de ? ` --de ${op.de}` : ""}`);
+  }
+}
 const total = () => (existsSync(CUSTOS) ? readFileSync(CUSTOS, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
 const dolar = (c) => `${c} créditos (US$ ${(c * CREDITO).toFixed(2)})`;
 
 async function principal() {
-  if (!["comecar", "gerar", "separar", "ver", "exportar", "custo"].includes(acao)) falha('Use: camadas.mjs comecar | gerar "descrição" --nome capa | separar "objeto | objeto" --nome capa | ver --nome capa | exportar --nome capa | custo');
+  if (!["comecar", "gerar", "separar", "encaixe", "ver", "exportar", "custo"].includes(acao)) falha('Use: camadas.mjs comecar | gerar "descrição" --nome capa | separar "objeto | objeto" --nome capa | ver --nome capa | exportar --nome capa | custo');
   if (acao === "comecar") {
     const modelo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "modelo"), site = resolve("site"), novo = (arq, texto) => { if (existsSync(arq)) return; writeFileSync(arq, texto); console.log(`${arq} criado`); };
     mkdirSync(BRUTO, { recursive: true }); mkdirSync(IMG, { recursive: true });
@@ -150,15 +176,23 @@ async function principal() {
         prompt: `Edit this exact image. Remove completely, including their shadows and reflections: ${objetos.join("; ")}. Rebuild the scenery that was hidden behind them so it looks natural and empty. Keep everything else identical: same camera, framing, light, colors and positions. Add nothing new.`,
         image_input: [url], aspect_ratio: "auto", resolution, output_format: "png",
       }, op.nome).then(([b]) => (b ? guardar(0, b, "fundo") : falha("O Kie não devolveu o fundo."))),
-      querRecorte && Promise.all(Array.from({ length: Math.ceil(objetos.length / POR_PEDIDO) }, (_, k) => tarefa("nano-banana-3-segment", { image_url: url, objects: objetos.slice(k * POR_PEDIDO, (k + 1) * POR_PEDIDO), placement: "original", resolution }, op.nome))).then((rs) => {
+      querRecorte && Promise.all(Array.from({ length: Math.ceil(objetos.length / POR_PEDIDO) }, (_, k) => tarefa("nano-banana-3-segment", { image_url: url, objects: objetos.slice(k * POR_PEDIDO, (k + 1) * POR_PEDIDO), placement: "original", resolution }, op.nome))).then(async (rs) => {
         const r = rs.flat();
         if (r.length !== objetos.length) console.log(`aviso: pedi ${objetos.length} recortes e vieram ${r.length}. Confira na folha qual faltou`);
         if (!r.length) falha("O Kie não devolveu os recortes.");
         r.forEach((b, i) => guardar(so ?? i + 1, b, objetos[i] ?? "a mais"));
+        await encaixe(origem, r.map((_, i) => [so ?? i + 1, objetos[i] ?? "a mais"]));
       }),
     ]);
     const erros = partes.filter((p) => p.status === "rejected").map((p) => p.reason.message);
     if (erros.length) { if (gasto) console.log(`custou ${dolar(gasto)}`); falha(`${erros.join("\n")}\nO que chegou foi guardado. Rode o mesmo comando de novo, sem --refazer, para pedir só o que faltou.`); }
+  }
+
+  if (acao === "encaixe") {
+    const origem = op.de ?? cena; if (!existsSync(origem)) falha(`Não achei ${op.de ?? `bruto/${op.nome}.png`}.`);
+    const ids = camadasDe(op.nome).map((f) => +f.match(/(\d+)\.png$/)[1]).filter((i) => i > 0);
+    await encaixe(origem, ids.map((i) => [i, null]));
+    console.log(`conferi ${ids.length} recorte${ids.length === 1 ? "" : "s"} de ${op.nome}`);
   }
 
   if (acao === "ver") {
